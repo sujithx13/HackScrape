@@ -169,10 +169,18 @@ class AutoApprove(BaseModel):
 
 @app.patch('/api/admin/auto-approve')
 def set_auto_approve(body: AutoApprove,user=Depends(admin)):
+    approved_existing = 0
     with db() as con:
         con.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',('auto_approve',json.dumps(body.enabled)))
-        audit(con,user['id'],'auto_approve:'+str(body.enabled).lower())
-    return {'auto_approve':body.enabled}
+        if body.enabled:
+            stamp = now()
+            result = con.execute("""UPDATE events SET ai_status='approved',
+                ai_reason='Approved by the admin auto-approval setting.',
+                ai_model='admin:auto-approve',ai_at=?
+                WHERE override IS NULL AND ai_status!='approved'""", (stamp,))
+            approved_existing = result.rowcount
+        audit(con,user['id'],'auto_approve:'+str(body.enabled).lower()+':existing='+str(approved_existing))
+    return {'auto_approve':body.enabled,'approved_existing':approved_existing}
 
 
 class Override(BaseModel):

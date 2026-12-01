@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Local configuration and admin credentials
+.env
+.env.*
+!.env.example
+.local-admin
+
+# Local database and generated data
+data/*.db*
+
+# JavaScript dependencies and generated frontend bundle
+frontend/node_modules/
+frontend/dist/
+node_modules/
+
+# Local scratch files
+work/
+.DS_Store

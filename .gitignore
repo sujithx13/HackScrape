@@ -21,3 +21,10 @@ node_modules/
 # Local scratch files
 work/
 .DS_Store
+
+# Downloaded event covers
+frontend/public/covers/*
+!frontend/public/covers/.gitkeep
+
+# Local reset backups
+data/reset-backup.*/

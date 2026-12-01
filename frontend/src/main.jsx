@@ -1,140 +1,85 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LayoutDashboard, CalendarDays, Compass, ShieldCheck, Settings2, RefreshCw, History, LogOut, Search, MapPin, Globe2, Code2, SlidersHorizontal, Sparkles, Check, X, Clock3, Users, ChevronRight, Menu, ExternalLink, CheckCircle2, AlertCircle, Layers3, Eye, RotateCcw, LockKeyhole, Filter } from 'lucide-react';
 import './styles.css';
 
-async function api(path, options={}) {
-  const res = await fetch('/api'+path, {...options, credentials:'same-origin', headers:{'Content-Type':'application/json',...options.headers}});
-  const body = await res.json().catch(()=>({detail:'Unable to reach the server.'}));
-  if(!res.ok) throw new Error(typeof body.detail==='string' ? body.detail : 'Please check the entered values.');
-  return body;
-}
-const fmt = value => value ? new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}) : 'Not yet';
-const day = value => value ? new Date(value+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : 'Date to be confirmed';
-const cx = (...values) => values.filter(Boolean).join(' ');
-const labels = {overview:'Dashboard Overview',events:'Event Library',review:'Review Queue',history:'Sync History',settings:'AI & Preferences',users:'Admin Access'};
-function Badge({value, children}){return <span className={cx('badge',value)}>{children||value}</span>}
-function Empty({icon:Icon=CalendarDays,title,children}){return <div className="empty"><span className="empty-icon"><Icon size={29}/></span><h3>{title}</h3><p>{children}</p></div>}
-function Stat({icon:Icon,label,value,note}){return <div className="stat"><Icon size={23}/><span>{label}</span><strong>{value??'—'}</strong>{note&&<small>{note}</small>}</div>}
-function Button({children,icon:Icon,secondary=false,...props}){return <button className={secondary?'button secondary':'button'} {...props}>{Icon&&<Icon size={17}/>} {children}</button>}
+function App() {
+  const [events, setEvents] = useState(null);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [city, setCity] = useState('Coimbatore');
+  const [category, setCategory] = useState('');
+  const [mode, setMode] = useState('');
 
-function App(){
- const [path,setPath]=useState(location.pathname);
- const [user,setUser]=useState(null),[ready,setReady]=useState(false),[sessionError,setSessionError]=useState('');
- const [notice,setNotice]=useState(null),[view,setView]=useState('overview'),[menu,setMenu]=useState(false);
- function go(url){history.pushState({},'',url);setPath(url);setMenu(false)}
- useEffect(()=>{const pop=()=>setPath(location.pathname);window.addEventListener('popstate',pop);api('/auth/me').then(r=>setUser(r.admin)).catch(e=>setSessionError(e.message)).finally(()=>setReady(true));return()=>window.removeEventListener('popstate',pop)},[]);
- function flash(text,error=false){setNotice({text,error});}
- async function logout(){try{await api('/auth/logout',{method:'POST'});setUser(null);go('/')}catch(e){flash(e.message,true)}}
- if(!ready)return <main className="loading"><RefreshCw className="spin"/> Opening HackScrape…</main>;
- const isAdmin = path.startsWith('/admin') && user;
- if(path==='/login'||(path.startsWith('/admin')&&!user)) return <Login onLogin={u=>{setUser(u);go('/admin')}} go={go}/>;
- return <div className={cx('app',menu&&'menu-open')}>
-  <a className="skip" href="#main">Skip to content</a>
-  {menu&&<button className="backdrop" onClick={()=>setMenu(false)} aria-label="Close navigation"/>}
-  <aside className="sidebar">
-   <button className="brand" onClick={()=>go('/')}><span className="brand-symbol"><Code2 size={25}/></span><span>HackScrape<small>DISCOVER. BUILD. GROW.</small></span></button>
-   <div className="nav-label">{isAdmin?'WORKSPACE':'EXPLORE'}</div>
-   <nav aria-label="Main navigation">
-   {isAdmin ? Object.entries(labels).map(([id,label])=>{const Icon={overview:LayoutDashboard,events:CalendarDays,review:ShieldCheck,history:History,settings:Settings2,users:Users}[id];return <button key={id} className={cx('nav-item',view===id&&'active')} onClick={()=>{setView(id);setMenu(false)}}><Icon size={19}/>{label.replace('Dashboard Overview','Overview').replace('AI & Preferences','AI Settings')}</button>}) : <>
-    <button className="nav-item active" onClick={()=>{go('/');window.dispatchEvent(new CustomEvent('hs-filter',{detail:{mode:''}}))}}><Compass size={19}/>Discover Events</button>
-    <button className="nav-item" onClick={()=>window.dispatchEvent(new CustomEvent('hs-filter',{detail:{mode:'Online'}}))}><Globe2 size={19}/>Online Events</button>
-    <div className="sidebar-note"><MapPin size={19}/><div><strong>Event coverage</strong><p>Tamil Nadu and online</p></div></div>
-   </>}
-   </nav>
-   <div className="sidebar-bottom">
-    {isAdmin?<><button className="nav-item" onClick={()=>go('/')}><Eye size={18}/>Guest View</button><div className="profile"><span className="avatar">{user.name[0]}</span><span><strong>{user.name}</strong><small>Administrator</small></span><button className="icon-button" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></div></>:<div className="staff-card"><span className="mini-label">STAFF WORKSPACE</span><p>Curate what comes next.</p><Button secondary icon={LockKeyhole} onClick={()=>go(user?'/admin':'/login')}>{user?'Open Admin':'Admin Sign In'}</Button></div>}
-   </div>
-  </aside>
-  <div className="main-wrap"><header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu/></button><span className="breadcrumb">{isAdmin?'Workspace':'Explore'}<ChevronRight size={13}/>{isAdmin?view:'Discover events'}</span><span className="top-tag"><span className="tiny-mark"/>{isAdmin?'Admin workspace':'Made for curious minds'}</span></header>
-   <main id="main">{(notice||sessionError)&&<div role="status" className={cx('notice',(notice?.error||sessionError)&&'error')}><AlertCircle size={18}/><span>{notice?.text||sessionError}</span><button className="icon-button" aria-label="Dismiss message" onClick={()=>{setNotice(null);setSessionError('')}}><X size={16}/></button></div>}
-   {isAdmin?<Admin view={view} setView={setView} user={user} flash={flash}/>:<Guest flash={flash}/>}
-   </main><footer>HackScrape <span>•</span> Events sourced from <a href="https://www.knowafest.com" target="_blank" rel="noreferrer">Knowafest</a><span>•</span> Built for the next generation of builders.</footer>
-  </div>
- </div>
-}
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/events', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Could not load events.');
+        return response.json();
+      })
+      .then(setEvents)
+      .catch(error => {
+        if (error.name !== 'AbortError') setError('Could not load events.');
+      });
+    return () => controller.abort();
+  }, []);
 
-function Login({onLogin,go}){
- const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- async function submit(e){e.preventDefault();setBusy(true);setError('');try{onLogin(await api('/auth/login',{method:'POST',body:JSON.stringify({email,password})}))}catch(e){setError(e.message)}finally{setBusy(false)}}
- return <div className="login-page"><section className="login-intro"><span className="eyebrow">KAHE PLACEMENT CELL</span><h1>Hackathon <em>Event</em><br/>Viewer</h1><p>Manage events, review hackathon listings, and monitor AI curation across student opportunities.</p></section><section className="login-card"><div className="institution-brand"><img className="login-logo" src="/kahe-logo.png" alt="KAHE"/><span>KARPAGAM ACADEMY OF HIGHER EDUCATION</span></div><h2>Admin Sign In</h2><p className="muted">Sign in with your assigned admin ID.</p>{error&&<div className="error" role="alert">{error}</div>}<form onSubmit={submit} autoComplete="off"><label>Email Address<input type="email" autoComplete="off" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@yourcollege.edu.in"/></label><label>Password<input type="password" autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="••••••••"/></label><button className="button primary" disabled={busy}>{busy?'Signing in…':'Sign In'}</button></form><p className="muted"><button className="text-button" onClick={()=>go('/')}>← Back to Event Discovery</button></p></section></div>
-}
+  const allEvents = events ?? [];
+  const cities = [...new Set(allEvents.map(event => event.city).filter(Boolean))].sort();
+  const categories = [...new Set(allEvents.map(event => event.category))].sort();
+  const search = query.trim().toLowerCase();
+  const visibleEvents = allEvents.filter(event =>
+    (!city || event.city === city || event.mode === 'Online') &&
+    (!category || event.category === category) &&
+    (!mode || event.mode === mode) &&
+    [event.title, event.category, event.city].some(value => value.toLowerCase().includes(search))
+  );
 
-function Guest({flash}){
- const [defaultCity,setDefaultCity]=useState('Coimbatore');
- const [result,setResult]=useState(null),[filters,setFilters]=useState({q:'',city:'Coimbatore',category:'',mode:'',sort:'soonest',when:'',free:false}),[busy,setBusy]=useState(true),[error,setError]=useState(''),[selected,setSelected]=useState(null),[layout,setLayout]=useState('grid');
- const update=(key,value)=>setFilters(f=>({...f,[key]:value}));
- useEffect(()=>{api('/preferences').then(p=>{setDefaultCity(p.default_city);setFilters(f=>({...f,city:p.default_city}))}).catch(()=>{})},[]);
- useEffect(()=>{const f=e=>setFilters(s=>({...s,...e.detail}));window.addEventListener('hs-filter',f);return()=>window.removeEventListener('hs-filter',f)},[]);
- useEffect(()=>{let alive=true;const controller=new AbortController();setBusy(true);const timeout=setTimeout(()=>{const params=new URLSearchParams(Object.entries(filters).map(([k,v])=>[k,String(v)]));api('/events?'+params,{signal:controller.signal}).then(data=>{if(alive){setResult(data);setError('')}}).catch(e=>{if(alive&&e.name!=='AbortError')setError(e.message)}).finally(()=>{if(alive)setBusy(false)})},200);return()=>{alive=false;clearTimeout(timeout);controller.abort()}},[filters]);
- const events=result?.events||[];
- const cities=[...new Set([defaultCity,'Coimbatore','Chennai','Madurai','Tiruchirappalli','Salem','Erode','Vellore',...(result?.cities||[])])].sort();
- return <><div className="page-heading"><div><span className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</span><h1>Discover Events</h1></div><span className="refresh-note"><RefreshCw size={14}/>Updated daily</span></div>
- <section className="hero guest-hero"><div><span className="eyebrow">A LITTLE CURIOSITY. A LOT OF POSSIBILITY.</span><h2>Find your people.<br/>Build your next big thing.</h2><p>Hackathons, coding challenges and technical workshops.<br className="desktop"/> In Tamil Nadu, and wherever you connect online.</p><div className="hero-chips"><span><MapPin size={14}/>Tamil Nadu</span><span><Globe2 size={14}/>Online, anywhere</span></div></div><div className="hero-art" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="code-tile"><Code2 size={50}/></div><span className="floating-spark"><Sparkles size={24}/></span><span className="floating-braces">{'{ }'}</span></div></section>
- <section className="discovery"><div className="section-heading"><div><h2>Find what moves you.</h2><p>Your city. Your interests. Your next opportunity.</p></div><span className="source-label">CURATED FOR STUDENTS</span></div>
- <div className="filter-panel"><div className="filter-top"><div className="search-box"><Search size={19}/><input aria-label="Search events" placeholder="Search an event, topic or college…" value={filters.q} onChange={e=>update('q',e.target.value)}/></div><label className="city-picker"><MapPin size={18}/><select aria-label="City" value={filters.city} onChange={e=>update('city',e.target.value)}><option value="">All Tamil Nadu</option>{cities.map(c=><option key={c}>{c}</option>)}</select></label></div>
- <div className="filter-bottom"><label>Event type<select value={filters.category} onChange={e=>update('category',e.target.value)}><option value="">All technical events</option>{['Hackathons','Technical Events','Workshops','Symposiums','Project Exhibitions','Training Programs','Conferences','Seminars','Webinar'].map(c=><option key={c}>{c}</option>)}</select></label><label>Mode<select value={filters.mode} onChange={e=>update('mode',e.target.value)}><option value="">Any mode</option><option>Offline</option><option>Online</option><option>Hybrid</option></select></label><label>When<select value={filters.when} onChange={e=>update('when',e.target.value)}><option value="">Any upcoming date</option><option value="week">Next 7 days</option><option value="month">Next 30 days</option></select></label><label className="check-label"><input type="checkbox" checked={filters.free} onChange={e=>update('free',e.target.checked)}/>Free events only</label><button className="text-button reset" onClick={()=>setFilters({q:'',city:defaultCity,category:'',mode:'',sort:'soonest',when:'',free:false})}><RotateCcw size={14}/>Reset</button></div></div>
- <div className="results-toolbar"><div><h3>{busy?'Finding events…':`${result?.total||0} events to explore`}</h3><p>{filters.city||'Tamil Nadu'} + online events {result?.last_sync&&<span> · Last checked {fmt(result.last_sync)}</span>}</p></div><div className="sort"><label>Sort by<select value={filters.sort} onChange={e=>update('sort',e.target.value)}><option value="soonest">Soonest first</option><option value="newest">Recently added</option><option value="name">Event name</option></select></label><button className={cx('icon-button',layout==='grid'&&'selected')} aria-label="Grid view" onClick={()=>setLayout('grid')}><LayoutDashboard size={18}/></button><button className={cx('icon-button',layout==='list'&&'selected')} aria-label="List view" onClick={()=>setLayout('list')}><Menu size={18}/></button></div></div>
- {error?<div className="notice error" role="alert">{error}</div>:busy&&!result?<div className="skeleton-grid">{[1,2,3].map(i=><div key={i} className="skeleton"/>)}</div>:events.length?<div className={cx('event-grid',layout==='list'&&'list-layout')}>{events.map(event=><EventCard key={event.id} event={event} onSelect={()=>setSelected(event)}/>)}</div>:<Empty icon={Compass} title="Your next opportunity is on its way.">There are no published events matching these filters yet. Try all Tamil Nadu or a different event type. New curated events appear here after review.</Empty>}
- </section><div className="attribution"><ShieldCheck size={20}/><div><strong>Better discovery starts with clear information.</strong><p>Always check the original event page for eligibility, deadlines and the latest organizer updates.</p></div></div>
- {selected&&<EventDialog event={selected} close={()=>setSelected(null)}/>}
- </>
-}
-
-function EventCard({event,onSelect}){
- const isHack=/hack.?athon|hackz|protothon|coding/i.test(event.category+' '+event.title+' '+event.description);
- return <article className="event-card"><div className={cx('event-art',isHack?'art-hack':event.mode==='Online'?'art-online':'art-workshop',event.cover_image&&'with-cover')}>{event.cover_image&&<img className="event-cover" src={event.cover_image} alt={event.title+' cover'} loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>}<span className="art-symbol" aria-hidden="true">{isHack?<Code2 size={55}/>:event.mode==='Online'?<Globe2 size={53}/>:<Layers3 size={53}/>}</span><span className="art-caption">{(event.category||'TECH EVENT').toUpperCase()}</span><Badge value="mode">{event.mode||'Event'}</Badge></div><div className="event-content"><span className="event-type">{event.category}</span><button className="event-title" onClick={onSelect}>{event.title}</button><p className="organizer">{event.organizer}</p><div className="event-meta"><span><CalendarDays size={15}/>{day(event.start_date)}</span><span><MapPin size={15}/>{event.mode==='Online'?'Online':event.city}</span></div><div className="event-footer"><strong>{event.price||'See event for fees'}</strong><Button secondary onClick={onSelect}>View Details</Button></div></div></article>
+  return (
+    <>
+      <header><a href="/">HackScrape</a></header>
+      <main>
+        <h1>Discover events</h1>
+        <p>Sample listings for Tamil Nadu and online.</p>
+        <div className="filters">
+          <label>Search<input value={query} onChange={e => setQuery(e.target.value)} /></label>
+          <label>City
+            <select value={city} onChange={e => setCity(e.target.value)}>
+              <option value="">All cities</option>
+              {cities.map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Event type
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="">All types</option>
+              {categories.map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Mode
+            <select value={mode} onChange={e => setMode(e.target.value)}>
+              <option value="">Any mode</option>
+              <option>In person</option>
+              <option>Online</option>
+            </select>
+          </label>
+        </div>
+        {error ? <p role="alert">{error}</p> : !events ? <p>Loading events…</p> : (
+          <section aria-label="Event listings">
+            <p>{visibleEvents.length ? `${visibleEvents.length} events` : 'No matching events.'}</p>
+            <div className="events">
+              {visibleEvents.map(event => (
+                <article key={event.id}>
+                  <span className="category">{event.category}</span>
+                  <h2>{event.title}</h2>
+                  <p>{event.city ? `${event.city} · ${event.mode}` : event.mode}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </>
+  );
 }
 
-function EventDialog({event,close,adminActions}){
- const ref=useRef();useEffect(()=>{const el=ref.current;el.showModal();const onCancel=e=>{e.preventDefault();close()};el.addEventListener('cancel',onCancel);return()=>{el.removeEventListener('cancel',onCancel);el.close()}},[]);
- return <dialog className="event-dialog" ref={ref} onClick={e=>{if(e.target===e.currentTarget)close()}}><div className="dialog-head"><span className="eyebrow">{event.category||'EVENT DETAILS'}</span><button className="icon-button" aria-label="Close event details" onClick={close}><X/></button></div><h2>{event.title}</h2>{event.cover_image&&<img className="dialog-cover" src={event.cover_image} alt={event.title+' cover'}/>}<p className="organizer">{event.organizer}</p><div className="detail-facts"><span><CalendarDays/>{day(event.start_date)}{event.end_date&&event.end_date!==event.start_date?' – '+day(event.end_date):''}</span><span><MapPin/>{[event.city,event.state].filter(Boolean).join(', ')||'Location to be confirmed'}</span><span><Globe2/>{event.mode||'See source for mode'}</span><span><Layers3/>{event.price||'See source for fees'}</span></div><h3>About the event</h3><p className="description">{event.description||'Full details have not been collected yet. Visit the original listing for the latest information.'}</p>{adminActions&&<div className="ai-explanation"><span className="eyebrow">PUBLISHING DECISION</span><p><Badge value={event.override||event.ai_status}/>{event.override?' Admin override is active.':event.ai_reason||'Awaiting AI classification.'}</p>{!event.in_region&&<p>Outside Tamil Nadu + online coverage. Hidden from guests.</p>}{!event.is_current&&<p>Past event or date unavailable. Hidden from guests.</p>}{event.detail_status!=='complete'&&<p>Detail page unavailable; information may be incomplete.</p>}</div>}<div className="dialog-actions"><a className="button" href={event.source_url} target="_blank" rel="noreferrer"><ExternalLink size={16}/>Original Listing</a>{event.registration_url&&<a className="button secondary" href={event.registration_url} target="_blank" rel="noreferrer">Organizer Website</a>}</div><p className="fine-print">Registration status and deadlines can change. Confirm on the original listing.</p>{adminActions}</dialog>
-}
-
-function Admin({view,setView,user,flash}){
- const [dashboard,setDashboard]=useState(null),[data,setData]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[selected,setSelected]=useState(null),[query,setQuery]=useState(''),[status,setStatus]=useState('all'),[showAll,setShowAll]=useState(false);
- async function load(){try{const [d,e]=await Promise.all([api('/admin/dashboard'),api('/admin/events')]);setDashboard(d);setData(e.events)}catch(e){flash(e.message,true)}finally{setLoading(false)}}
- useEffect(()=>{load();const timer=setInterval(load,5000);return()=>clearInterval(timer)},[]);
- async function sync(classifyOnly=false){setBusy(true);try{await api(classifyOnly?'/admin/classify':'/admin/scrape',{method:'POST'});flash(classifyOnly?'AI classification started.':'Knowafest sync started. You can follow progress in Sync History.');await load()}catch(e){flash(e.message,true)}finally{setBusy(false)}}
- async function setAutoApprove(enabled){setBusy(true);try{const result=await api('/admin/auto-approve',{method:'PATCH',body:JSON.stringify({enabled})});flash(enabled?`${result.approved_existing} existing events approved. Future new and changed events will also be approved automatically.`:'Automatic approval is off. Existing approvals stay in place.');await load()}catch(e){flash(e.message,true)}finally{setBusy(false)}}
- async function decision(event,decision){setBusy(true);try{await api('/admin/events/'+event.id,{method:'PATCH',body:JSON.stringify({decision})});setSelected(null);await load();flash(decision==='reset'?'Admin override removed.':decision==='approved'?'Event approved. Location and date restrictions still apply.':'Event hidden from guests.')}catch(e){flash(e.message,true)}finally{setBusy(false)}}
- const d=dashboard;
- let rows=data.filter(e=>!query||[e.title,e.organizer,e.city].join(' ').toLowerCase().includes(query.toLowerCase()));
- if(view==='review')rows=rows.filter(e=>!e.override&&['pending','review','error'].includes(e.ai_status)&&e.in_region&&e.is_current);
- if(!showAll&&view==='events')rows=rows.filter(e=>e.in_region&&e.is_current);
- if(status!=='all')rows=rows.filter(e=>status==='published'?e.is_public:(e.override||e.ai_status)===status);
- function actions(event){return <div className="override-actions"><Button icon={Check} disabled={busy} onClick={()=>decision(event,'approved')}>Approve</Button><Button secondary icon={X} disabled={busy} onClick={()=>decision(event,'rejected')}>Hide Event</Button>{event.override&&<Button secondary icon={RotateCcw} disabled={busy} onClick={()=>decision(event,'reset')}>Use AI Decision</Button>}</div>}
- return <><div className="page-heading"><div><span className="eyebrow">HACKSCRAPE WORKSPACE</span><h1>{labels[view]}</h1></div>{['overview','events','review','history'].includes(view)&&<Button icon={RefreshCw} disabled={busy||d?.running} onClick={()=>sync()}>{d?.running?'Syncing…':'Sync Knowafest'}</Button>}</div>
- {view==='overview'&&<><section className="hero admin-hero"><div><span className="eyebrow">OPPORTUNITY DISCOVERY, SIMPLIFIED</span><h2>Welcome back, {user.name}.</h2><p>Find the events that matter. Let AI do the first pass,<br className="desktop"/> and keep the final say in your hands.</p><span className="hero-sub"><Clock3 size={14}/>Daily sync · Tamil Nadu + online</span></div><div className="admin-hero-art" aria-hidden="true"><Sparkles size={58}/></div></section>
- <div className="stats-grid"><Stat icon={CalendarDays} label="Events Collected" value={d?.total} note="From all source pages"/><Stat icon={CheckCircle2} label="Published Events" value={d?.published} note="Visible to guests"/><Stat icon={ShieldCheck} label="Needs Review" value={d?.pending} note="In our region, still upcoming"/><Stat icon={RefreshCw} label="Last Sync" value={d?.runs[0]?.status||'Not run'} note={d?.runs[0]?fmt(d.runs[0].started_at):'Start your first sync'}/></div>
- {d&&(!d.key_configured||!d.model)&&<div className="setup-banner"><span className="setup-icon"><Sparkles/></span><div><h3>Connect your AI curator.</h3><p>Choose an OpenRouter model and add your key locally. Collected events will wait in the review queue until then.</p></div><Button secondary onClick={()=>setView('settings')}>Set Up AI</Button></div>}
- <div className="overview-columns"><section className="panel"><div className="section-heading"><div><h2>Recent Syncs</h2><p>Daily sync & manual refresh history</p></div><button className="text-button" onClick={()=>setView('history')}>View all</button></div><RunTable runs={d?.runs.slice(0,5)||[]}/></section><section className="panel workflow"><span className="eyebrow">FROM SOURCE TO DISCOVERY</span><h2>How events get here.</h2><div><span><Globe2 size={19}/></span><section><h3>Collect</h3><p>Read Knowafest listings and event details.</p></section></div><div><span><Sparkles size={19}/></span><section><h3>Curate</h3><p>AI checks relevance and student eligibility.</p></section></div><div><span><CheckCircle2 size={19}/></span><section><h3>Discover</h3><p>Approved, upcoming events reach guests.</p></section></div><p className="schedule-note">Next check: {d?.runs.length?fmt(d.next_run):'After your first sync'}<br/>Keep the local server running for daily sync.</p></section></div>
- </>}
- {['events','review'].includes(view)&&<><p className="page-description">{view==='review'?'Check uncertain decisions, or curate events while AI setup is pending.':'All collected events, with source details and transparent publishing decisions.'}</p><div className="filter-panel library-filters"><div className="search-box"><Search size={18}/><input aria-label="Search event library" placeholder="Search events, colleges or cities…" value={query} onChange={e=>setQuery(e.target.value)}/></div>{view==='events'&&<><select aria-label="Event status" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option><option value="published">Published</option><option value="pending">Pending AI</option><option value="review">Needs review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="error">AI error</option></select><label className="check-label"><input type="checkbox" checked={showAll} onChange={e=>setShowAll(e.target.checked)}/>Include past / other regions</label></>}{<label className="auto-approve-control"><span className="auto-approve-copy"><strong>Approve all + future updates</strong><small>Existing events + future changes skip AI review</small></span><input type="checkbox" role="switch" aria-label="Approve all existing and future updated events" checked={Boolean(d?.auto_approve)} disabled={busy||d?.running} onChange={e=>setAutoApprove(e.target.checked)}/></label>}<Button secondary icon={Sparkles} disabled={busy||d?.running} onClick={()=>sync(true)}>Classify Pending</Button></div><section className="panel library"><div className="section-heading"><h2>{rows.length} {view==='review'?'events need a decision':'events'}</h2><span className="muted">Admin overrides survive future syncs</span></div>{loading?<p className="muted">Loading events…</p>:rows.length?<div className="table-wrap"><table><thead><tr><th>EVENT</th><th>LOCATION</th><th>DATE</th><th>DECISION</th><th>VISIBILITY</th><th>REVIEW</th></tr></thead><tbody>{rows.map(e=><tr key={e.id}><td><button className="table-title" onClick={()=>setSelected(e)}>{e.title}</button><small>{e.organizer}</small><span className="table-category">{e.category}</span></td><td>{e.mode==='Online'?'Online':e.city||'Unknown'}<small>{e.mode}</small></td><td className="nowrap">{day(e.start_date)}</td><td><Badge value={e.override||e.ai_status}/>{e.override&&<small>Admin override</small>}</td><td><span className={e.is_public?'visibility live':'visibility'}>{e.is_public?'Published':!e.source_active?'Removed at source':!e.in_region?'Other region':!e.is_current?'Past / no date':'Hidden'}</span></td><td><div className="row-actions"><button className="approve-button" disabled={busy} onClick={()=>decision(e,'approved')}>Approve</button><button className="review-button" onClick={()=>setSelected(e)}>Review</button></div></td></tr>)}</tbody></table></div>:<Empty icon={ShieldCheck} title={view==='review'?'All caught up.':'No events here yet.'}>{view==='review'?'Upcoming events in your region that need a decision will appear here.':'Run a Knowafest sync to start collecting events, or change the filters.'}</Empty>}</section></>}
- {view==='history'&&<><p className="page-description">Follow source collection, AI classification and any issues from every run.</p><section className="panel"><RunTable runs={d?.runs||[]} detailed/></section><p className="muted">Daily refresh runs while this server is running. Next check: {d?.runs.length?fmt(d.next_run):'after the first sync'}.</p></>}
- {view==='settings'&&<AISettings flash={flash} onSave={load}/>}
- {view==='users'&&<AdminUsers flash={flash}/>}
- {selected&&<EventDialog event={selected} close={()=>setSelected(null)} adminActions={actions(selected)}/>}
- </>
-}
-
-function RunTable({runs,detailed=false}){
- return runs.length?<div className="table-wrap"><table className="runs-table"><thead><tr><th>STARTED</th><th>STATUS</th><th>EVENTS</th><th>AI CHECKED</th><th>TRIGGER</th>{detailed&&<><th>PAGES</th><th>NEW</th></>}</tr></thead><tbody>{runs.map(r=><React.Fragment key={r.id}><tr><td className="nowrap">{fmt(r.started_at)}</td><td><Badge value={r.status}/></td><td>{r.found}</td><td>{r.classified}</td><td>{r.trigger}</td>{detailed&&<><td>{r.pages}</td><td>{r.added}</td></>}</tr>{detailed&&r.errors?.length>0&&<tr className="run-error"><td colSpan="7"><details><summary>{r.errors.length} issue{r.errors.length!==1?'s':''} recorded</summary><ul>{r.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></details></td></tr>}</React.Fragment>)}</tbody></table></div>:<Empty icon={History} title="A fresh start.">No syncs recorded yet. Run your first Knowafest sync to collect events.</Empty>
-}
-
-function AISettings({flash,onSave}){
- const [config,setConfig]=useState(null),[busy,setBusy]=useState(false);
- useEffect(()=>{api('/admin/settings').then(setConfig).catch(e=>flash(e.message,true))},[]);
- async function save(e){e.preventDefault();setBusy(true);try{await api('/admin/settings',{method:'PUT',body:JSON.stringify(config)});flash('AI settings saved. Use Classify Pending to process collected events.');onSave()}catch(e){flash(e.message,true)}finally{setBusy(false)}}
- if(!config)return <p>Loading settings…</p>;
- return <div className="settings-grid"><form className="panel settings-form" onSubmit={save}><div className="section-heading"><div><h2>Your AI curator</h2><p>OpenRouter powers event relevance checks.</p></div><span className="setup-icon"><Sparkles/></span></div><div className={cx('key-status',config.key_configured&&'configured')}><LockKeyhole size={19}/><div><strong>{config.key_configured?'API key is configured':'API key is not configured'}</strong><p>The key stays on the server and is never sent to the browser.</p></div></div><label>OpenRouter model ID<input placeholder="provider/model-name" value={config.model} onChange={e=>setConfig({...config,model:e.target.value})}/><small>Copy the model ID from OpenRouter. Choose a model that supports JSON responses.</small></label><label>Event selection rules<textarea rows="7" minLength="40" required value={config.rules} onChange={e=>setConfig({...config,rules:e.target.value})}/><small>Ambiguous listings stay in the review queue. Admin overrides always take precedence.</small></label><div className="form-row"><label>Refresh schedule<select value={config.interval_hours} onChange={e=>setConfig({...config,interval_hours:Number(e.target.value)})}><option value={24}>Once a day</option><option value={48}>Every 2 days</option><option value={168}>Once a week</option></select></label><label>Default guest city<input required value={config.default_city} onChange={e=>setConfig({...config,default_city:e.target.value})}/></label></div><Button disabled={busy} icon={Check}>{busy?'Saving…':'Save Settings'}</Button></form><aside className="panel setup-guide"><span className="eyebrow">LOCAL SETUP</span><h2>Connect OpenRouter.</h2><p>Open the <code>.env</code> file in your project folder and add:</p><pre>OPENROUTER_API_KEY=your-key</pre><p>Restart the server, select your model here, then open the review queue and choose <strong>Classify Pending</strong>.</p><a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">Browse OpenRouter models</a><hr/><h3>Our coverage</h3><p>Tamil Nadu + online events. Coimbatore is the default city. Online events remain visible with any city filter.</p><h3>When rules change</h3><p>New and changed events use your current rules. Existing decisions remain until an admin overrides them or source information changes.</p></aside></div>
-}
-
-function AdminUsers({flash}){
- const [users,setUsers]=useState([]),[form,setForm]=useState({name:'',email:'',password:''}),[busy,setBusy]=useState(false);
- const load=()=>api('/admin/users').then(r=>setUsers(r.admins)).catch(e=>flash(e.message,true));useEffect(()=>{load()},[]);
- async function create(e){e.preventDefault();setBusy(true);try{await api('/admin/users',{method:'POST',body:JSON.stringify(form)});setForm({name:'',email:'',password:''});load();flash('Admin account created. Share the assigned ID and password directly with its owner.')}catch(e){flash(e.message,true)}finally{setBusy(false)}}
- return <div className="settings-grid"><section className="panel"><div className="section-heading"><div><h2>Workspace administrators</h2><p>Assigned accounts. No public sign-up.</p></div><Users size={22}/></div><div className="admin-list">{users.map(u=><div className="admin-person" key={u.id}><span className="avatar">{u.name[0]}</span><div><strong>{u.name}</strong><p>{u.email}</p></div><Badge value="approved">Admin</Badge></div>)}</div></section><form className="panel settings-form" onSubmit={create}><h2>Add an administrator</h2><p className="muted">Admins can manage events, AI settings and other admin accounts.</p><label>Display name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Admin ID / email<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>Password<input type="password" required minLength="12" autoComplete="new-password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><small>At least 12 characters. Share this privately with the admin.</small></label><Button disabled={busy} icon={Users}>{busy?'Creating…':'Create Admin'}</Button></form></div>
-}
-
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<App />);

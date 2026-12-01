@@ -6,7 +6,7 @@ import os
 from datetime import datetime, timedelta, timezone
 import httpx
 from .db import db, now, settings
-from .scraper import KnowafestClient, parse_listing, parse_detail, fingerprint, is_hackathon, event_key
+from .scraper import KnowafestClient, parse_listing, parse_detail, fingerprint, event_key
 from .classifier import classify
 from .policy import current, in_region
 
@@ -89,7 +89,7 @@ async def run_pipeline(trigger='manual', classify_only=False):
                             seen_events.add(event['source_url'])
                             try:
                                 event = parse_detail(await source.get(event['source_url']),event)
-                                if is_hackathon(event) and event.get('image_url'):
+                                if event.get('image_url') and not event.get('cover_image'):
                                     try:
                                         event['cover_image'] = await source.download_cover(event['image_url'],event_key(event['source_url']))
                                     except Exception as image_exc:
